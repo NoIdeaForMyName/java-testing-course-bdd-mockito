@@ -1,8 +1,10 @@
 package guru.springframework.sfgpetclinic.controllers;
 
 import guru.springframework.sfgpetclinic.fauxspring.BindingResult;
+import guru.springframework.sfgpetclinic.fauxspring.Model;
 import guru.springframework.sfgpetclinic.model.Owner;
 import guru.springframework.sfgpetclinic.services.OwnerService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -32,26 +34,76 @@ class OwnerControllerTest {
     @InjectMocks
     OwnerController controller;
 
-//    ANOTHER WAY OF DECLARING ARGUMENT CAPTOR
-//    @Captor
-//    ArgumentCaptor<String> stringArgumentCaptor;
+    @Captor
+    ArgumentCaptor<String> stringArgumentCaptor;
+
+    @BeforeEach
+    void setUp() {
+        given(ownerService.findAllByLastNameLike(stringArgumentCaptor.capture()))
+                .willAnswer(invocation -> {
+                    List<Owner> ownerList = new ArrayList<>();
+
+                    String name = invocation.getArgument(0);
+
+                    switch (name) {
+                        case "%Buck%":
+                            ownerList.add(new Owner(1L, "Joe", "Buck"));
+                            return ownerList;
+                        case "%DontFindMe%":
+                            return ownerList;
+                        case "%FindMultiple%":
+                            ownerList.add(new Owner(1L, "Joe", "Buck"));
+                            ownerList.add(new Owner(2L, "Tom", "Black"));
+                            return ownerList;
+                    }
+                    throw new RuntimeException("Invalid Argument");
+                });
+    }
 
     @Test
-    void processFindFormWildcardString() {
+    void processFindFormWildcardStringAnnotation() {
 
         // given
         BindingResult bindingResult = mock(BindingResult.class);
         Owner owner = new Owner(1L, "Joe", "Buck");
-        List<Owner> ownerList = new ArrayList<>();
-
-        final ArgumentCaptor<String> captor = ArgumentCaptor.forClass(String.class);
-        given(ownerService.findAllByLastNameLike(captor.capture())).willReturn(ownerList);
 
         // when
         String result = controller.processFindForm(owner, bindingResult, null);
 
         // then
-        assertThat("%Buck%").isEqualToIgnoringCase(captor.getValue());
+        assertThat("%Buck%").isEqualToIgnoringCase(stringArgumentCaptor.getValue());
+        assertThat("redirect:/owners/1").isEqualToIgnoringCase(result);
+    }
+
+    @Test
+    void processFindFormWildcardNotFound() {
+
+        // given
+        BindingResult bindingResult = mock(BindingResult.class);
+        Owner owner = new Owner(1L, "Joe", "DontFindMe");
+
+        // when
+        String result = controller.processFindForm(owner, bindingResult, null);
+
+        // then
+        assertThat("%DontFindMe%").isEqualToIgnoringCase(stringArgumentCaptor.getValue());
+        assertThat("owners/findOwners").isEqualToIgnoringCase(result);
+    }
+
+    @Test
+    void processFindFormWildcardMultipleFound() {
+
+        // given
+        BindingResult bindingResult = mock(BindingResult.class);
+        Model model = mock(Model.class);
+        Owner owner = new Owner(1L, "Joe", "FindMultiple");
+
+        // when
+        String result = controller.processFindForm(owner, bindingResult, model);
+
+        // then
+        assertThat("%FindMultiple%").isEqualToIgnoringCase(stringArgumentCaptor.getValue());
+        assertThat("owners/ownersList").isEqualToIgnoringCase(result);
     }
 
     @Test
