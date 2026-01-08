@@ -16,6 +16,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 import static org.mockito.Mockito.*;
 
 
@@ -75,6 +76,7 @@ class OwnerControllerTest {
         // then
         assertThat("%Buck%").isEqualToIgnoringCase(stringArgumentCaptor.getValue());
         assertThat("redirect:/owners/1").isEqualToIgnoringCase(result);
+        verifyZeroInteractions(model);
     }
 
     @Test
@@ -86,9 +88,13 @@ class OwnerControllerTest {
         // when
         String result = controller.processFindForm(owner, bindingResult, null);
 
+        verify(ownerService).findAllByLastNameLike(anyString());
+        verifyNoMoreInteractions(ownerService);
+
         // then
         assertThat("%DontFindMe%").isEqualToIgnoringCase(stringArgumentCaptor.getValue());
         assertThat("owners/findOwners").isEqualToIgnoringCase(result);
+        verifyZeroInteractions(model);
     }
 
     @Test
@@ -108,6 +114,7 @@ class OwnerControllerTest {
         // inorder asserts
         inOrder.verify(ownerService).findAllByLastNameLike(anyString());
         inOrder.verify(model).addAttribute(anyString(), anyList());
+        verifyNoMoreInteractions(model);
     }
 
     @Test
