@@ -7,10 +7,7 @@ import guru.springframework.sfgpetclinic.services.OwnerService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Captor;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
+import org.mockito.*;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.ArrayList;
@@ -28,11 +25,17 @@ class OwnerControllerTest {
     private static final String REDIRECT_OWNERS_5 = "redirect:/owners/5";
     private static final String OWNERS_CREATE_OR_UPDATE_OWNER_FORM = "owners/createOrUpdateOwnerForm";
 
-    @Mock
+    @Mock(lenient = true)
     OwnerService ownerService;
 
     @InjectMocks
     OwnerController controller;
+
+    @Mock
+    BindingResult bindingResult;
+
+    @Mock
+    Model model;
 
     @Captor
     ArgumentCaptor<String> stringArgumentCaptor;
@@ -64,7 +67,6 @@ class OwnerControllerTest {
     void processFindFormWildcardStringAnnotation() {
 
         // given
-        BindingResult bindingResult = mock(BindingResult.class);
         Owner owner = new Owner(1L, "Joe", "Buck");
 
         // when
@@ -79,7 +81,6 @@ class OwnerControllerTest {
     void processFindFormWildcardNotFound() {
 
         // given
-        BindingResult bindingResult = mock(BindingResult.class);
         Owner owner = new Owner(1L, "Joe", "DontFindMe");
 
         // when
@@ -94,9 +95,8 @@ class OwnerControllerTest {
     void processFindFormWildcardMultipleFound() {
 
         // given
-        BindingResult bindingResult = mock(BindingResult.class);
-        Model model = mock(Model.class);
         Owner owner = new Owner(1L, "Joe", "FindMultiple");
+        InOrder inOrder = inOrder(ownerService, model);
 
         // when
         String result = controller.processFindForm(owner, bindingResult, model);
@@ -104,12 +104,15 @@ class OwnerControllerTest {
         // then
         assertThat("%FindMultiple%").isEqualToIgnoringCase(stringArgumentCaptor.getValue());
         assertThat("owners/ownersList").isEqualToIgnoringCase(result);
+
+        // inorder asserts
+        inOrder.verify(ownerService).findAllByLastNameLike(anyString());
+        inOrder.verify(model).addAttribute(anyString(), anyList());
     }
 
     @Test
     void processCreationFormNoErrors() {
         Owner owner = new Owner(5L, "Tom", "Hanks");
-        BindingResult bindingResult = mock(BindingResult.class);
 
         when(bindingResult.hasErrors()).thenReturn(false);
         when(ownerService.save(any(Owner.class))).thenReturn(owner);
@@ -124,7 +127,6 @@ class OwnerControllerTest {
     @Test
     void processCreationFormHasErrors() {
         Owner owner = new Owner(5L, "Tom", "Hanks");
-        BindingResult bindingResult = mock(BindingResult.class);
 
         when(bindingResult.hasErrors()).thenReturn(true);
 
